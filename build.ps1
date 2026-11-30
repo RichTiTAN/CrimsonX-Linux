@@ -46,15 +46,9 @@ if ($testing) {
     Write-Host ''
     Write-Host '== test =='
     $sw.Restart()
-    $testsProject = Join-Path $root 'CrimsonX.Tests\CrimsonX.Tests.csproj'
-    if (Test-Path -LiteralPath $testsProject) {
-        & dotnet test $testsProject -c Release --nologo -v q
-        if ($LASTEXITCODE -ne 0) { throw 'tests failed' }
-        Write-Host ("   ok  ({0:N1}s)" -f $sw.Elapsed.TotalSeconds)
-    }
-    else {
-        Write-Host '   skipped (the test suite is not part of this repository)'
-    }
+    & dotnet test (Join-Path $root 'CrimsonX.Tests\CrimsonX.Tests.csproj') -c Release --nologo -v q
+    if ($LASTEXITCODE -ne 0) { throw 'tests failed' }
+    Write-Host ("   ok  ({0:N1}s)" -f $sw.Elapsed.TotalSeconds)
 }
 
 if ($packing) {

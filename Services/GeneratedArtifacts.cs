@@ -38,6 +38,7 @@ namespace CrimsonX.Services
         private static readonly string[] StartupOnlyFiles =
         {
             "updater.sh",
+            "LICENSE.txt",
             @"Data\xray\LICENSE",
             @"Data\sing_box\LICENSE",
             @"Data\awg\LICENSE",

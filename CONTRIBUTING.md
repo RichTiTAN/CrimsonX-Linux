@@ -44,10 +44,8 @@ key plus 16-byte IV, then:
 ```bash
 dotnet restore CrimsonX.csproj
 dotnet build CrimsonX.csproj -c Release
+dotnet test CrimsonX.Tests/CrimsonX.Tests.csproj -c Release
 ```
-
-The test suite is not part of the public repository, so `dotnet test` only works
-in the private tree.
 
 `pack-linux.ps1` builds the x64, arm64 and arm release archives. `install/`
 holds the installer and desktop entry those archives ship; keep them LF-only —

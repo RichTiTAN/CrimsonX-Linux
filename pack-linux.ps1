@@ -119,6 +119,15 @@ foreach ($t in $Targets) {
     if (-not $sbExe) { throw "sing-box binary missing inside $($t.Sb)" }
     Copy-Item -LiteralPath $sbExe.FullName -Destination (Join-Path $sbDir 'sing-box') -Force
 
+    # GeoIP rule sets for the Apps & Games region gating
+    $ruleSource = Join-Path $ProjectRoot 'Data\sing_box\rule_sets'
+    if (-not (Test-Path -LiteralPath $ruleSource)) { throw 'Data\sing_box\rule_sets is missing from the project' }
+    $ruleTarget = Join-Path $sbDir 'rule_sets'
+    New-Item -ItemType Directory -Force -Path $ruleTarget | Out-Null
+    Get-ChildItem -LiteralPath $ruleSource -File -Filter '*.srs' | ForEach-Object {
+        Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $ruleTarget $_.Name) -Force
+    }
+
     # Aether (Cloudflare WARP engine)
     $aetherTar = Join-Path $DownloadDir $t.Aether
     Fetch ("https://github.com/CluvexStudio/Aether/releases/download/$AetherVersion/" + $t.Aether) $aetherTar
