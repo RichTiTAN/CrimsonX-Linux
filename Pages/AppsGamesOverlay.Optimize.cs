@@ -1015,12 +1015,20 @@ namespace CrimsonX.Pages
         private void EnsureOptimizeTimer()
         {
             if (_optTimer != null) return;
-            _optTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
+            _optTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
             _optTimer.Tick += Optimize_TimerTick;
         }
 
         private void Optimize_TimerTick(object? sender, EventArgs e)
         {
+            if (CrimsonX.Helpers.MotionService.IsPaused)
+            {
+                _optFillCurrent = _optFillTarget;
+                ApplyOptimizeFill(_optFillCurrent, _optFillCurrent > 0.001);
+                ApplyOptimizeBreath(IsOptimizingVisual);
+                _optTimer?.Stop();
+                return;
+            }
             if (!IsOptimizingVisual)
             {
                 _optTimer?.Stop();
@@ -1033,7 +1041,7 @@ namespace CrimsonX.Pages
             if (!IsEffectivelyVisible) return;
             double diff = _optFillTarget - _optFillCurrent;
             if (Math.Abs(diff) < 0.005) _optFillCurrent = _optFillTarget;
-            else _optFillCurrent += diff * 0.3;
+            else _optFillCurrent += diff * 0.67;
             ApplyOptimizeFill(_optFillCurrent, _optFillCurrent > 0.001);
             ApplyOptimizeBreath(true);
         }
@@ -1042,6 +1050,14 @@ namespace CrimsonX.Pages
         {
             if (!_optRunning) return;
             _optFillTarget = Math.Clamp(pct, 0.0, 1.0);
+            if (CrimsonX.Helpers.MotionService.IsPaused)
+            {
+                _optFillCurrent = _optFillTarget;
+                ApplyOptimizeFill(_optFillCurrent, _optFillCurrent > 0.001);
+                ApplyOptimizeBreath(IsOptimizingVisual);
+                _optTimer?.Stop();
+                return;
+            }
             EnsureOptimizeTimer();
             if (_optTimer != null && !_optTimer.IsEnabled) _optTimer.Start();
         }
@@ -1061,7 +1077,9 @@ namespace CrimsonX.Pages
         private void ApplyOptimizeBreath(bool running)
         {
             if (_optBreath == null) return;
-            _optBreath.Opacity = _optBreathAnim.Next(DateTime.UtcNow, running);
+            _optBreath.Opacity = CrimsonX.Helpers.MotionService.IsPaused
+                ? (running ? CrimsonX.Services.ConnectBreath.PeakOpacity : 0)
+                : _optBreathAnim.Next(DateTime.UtcNow, running);
         }
 
         private async Task RunOptimizeAsync()
