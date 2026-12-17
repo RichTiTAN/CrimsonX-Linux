@@ -146,7 +146,27 @@ cp Services/AppSecrets.cs.example Services/AppSecrets.cs
 dotnet build CrimsonX.slnx
 ```
 
-موتورهای پروکسی (`Data/xray/xray`، `Data/sing_box/sing-box`، `Data/awg/amnezia-box`، `Data/aether/aether`، `Data/ipsec/crimsonipsec`) جزو مخزن نیستند: بستهٔ ریلیز باینری‌های آماده را همراه دارد. بدون آن‌ها برنامه باز می‌شود اما نمی‌تواند تانل بزند. اسکریپت‌های ساخت موتورها و مجموعه تست جزو این مخزن نیستند. `pack-linux.ps1` بسته‌های ریلیز را می‌سازد و `install/` همان اسکریپت‌هایی است که آن بسته‌ها اجرا می‌کنند.
+موتورهای پروکسی (`Data/xray/xray`، `Data/sing_box/sing-box`، `Data/awg/amnezia-box`، `Data/aether/aether`، `Data/usque/usque-headless`، `Data/ipsec/crimsonipsec`) جزو مخزن نیستند: بستهٔ ریلیز باینری‌های آماده را همراه دارد. بدون آن‌ها برنامه باز می‌شود اما نمی‌تواند تانل بزند. اسکریپت‌های ساخت موتورها و مجموعه تست جزو این مخزن نیستند. `pack-linux.ps1` بسته‌های ریلیز را می‌سازد و `install/` همان اسکریپت‌هایی است که آن بسته‌ها اجرا می‌کنند.
+
+### باینری‌های موتور همراه
+
+| موتور | فایل | منبع |
+| --- | --- | --- |
+| Xray-core | `Data/xray/xray` | فایل اجرایی اصلی از انتشار رسمی [XTLS/Xray-core](https://github.com/XTLS/Xray-core/releases) (نسخه v26.11.9)، بدون تغییر |
+| sing-box | `Data/sing_box/sing-box` | فایل اجرایی اصلی از انتشار رسمی [SagerNet/sing-box](https://github.com/SagerNet/sing-box/releases) (نسخه v1.14.4)، بدون تغییر |
+| Aether | `Data/aether/aether` | فایل اجرایی اصلی از انتشار رسمی [CluvexStudio/Aether](https://github.com/CluvexStudio/Aether/releases) (نسخه v2.5.0)، بدون تغییر |
+| amnezia-box | `Data/awg/amnezia-box` | بیلد CrimsonX از فورک ما از [amnezia-vpn/amnezia-box](https://github.com/amnezia-vpn/amnezia-box): [RichTiTAN/amnezia-box](https://github.com/RichTiTAN/amnezia-box) |
+| usque-headless | `Data/usque/usque-headless` | بیلد CrimsonX از فورک ما از [GeorgeXie2333/usque-app](https://github.com/GeorgeXie2333/usque-app): [RichTiTAN/usque-headless](https://github.com/RichTiTAN/usque-headless) |
+| crimsonipsec | `Data/ipsec/crimsonipsec` | بیلد CrimsonX از فورک ما از [n0madic/go-ipsec](https://github.com/n0madic/go-ipsec): [RichTiTAN/crimsonipsec](https://github.com/RichTiTAN/crimsonipsec) |
+
+Xray-core، sing-box و Aether همان فایل‌های اجرایی خود پروژه‌های اصلی هستند که مستقیم از انتشارهای گیت‌هاب آن‌ها دانلود و بدون تغییر همراه برنامه ارائه می‌شوند. amnezia-box، usque-headless و crimsonipsec تغییراتی در کد دارند؛ سورس آن‌ها در فورک‌های بالا منتشر شده و README هر فورک تغییرات نسبت به مخزن اصلی و روش ساخت آن را توضیح می‌دهد تا بتوانید باینری همراه برنامه را با سورس آن مقایسه و بررسی کنید.
+
+می‌توانید هر یک از این فایل‌ها را در پوشه `Data/` با فایل اجرایی دلخواه خودتان جایگزین کنید، اما ممکن است بعضی قابلیت‌ها کار نکنند:
+
+- **xray** - دور زدن DPI فیلد `streamSettings.finalmask` را می‌نویسد؛ نسخه‌های قدیمی‌تر Xray که آن را ندارند پیکربندی را رد می‌کنند یا قابلیت دور زدن از کار می‌افتد.
+- **sing-box** - دور زدن DPI از فیلدهای TLS به نام‌های `fragment` و `record_fragment` استفاده می‌کند و فیلتر منطقه‌ای Apps & Games مجموعه‌های `rule_sets` همراه را می‌خواند؛ یک بیلد دیگر ممکن است آن‌ها را نپذیرد.
+- **aether** - باید نسخه v2.5.0 یا جدیدتر باشد: موتور WARP و دور زدن DPI پرچم‌های `--opener`، `--fragment`، `--masque-sni` و `AETHER_MASQUE_MTU` و GOOL پرچم `--nat64` را می‌فرستند. نسخه‌های قدیمی‌تر Aether این پرچم‌ها را رد می‌کنند.
+- **amnezia-box**، **usque-headless** و **crimsonipsec** - این‌ها بیلدهای CrimsonX با پرچم‌ها و پچ‌های مخصوص برنامه هستند (پشتیبانی AmneziaWG، موتور headless پروتکل MASQUE، سایدکار IKEv2)؛ باینری‌های اصلی بالادستی این قابلیت‌ها را ندارند.
 
 
 ## 🔐 امنیت و اعتماد
@@ -210,8 +230,9 @@ xray: https://github.com/xtls/xray-core
 Sing_Box: https://github.com/SagerNet/sing-box  
 Avalonia: https://github.com/avaloniaui  
 Aether: https://github.com/CluvexStudio/Aether  
-go-ipsec: https://github.com/n0madic/go-ipsec  
-awg: https://github.com/amnezia-vpn/amnezia-box
+go-ipsec: https://github.com/n0madic/go-ipsec (crimsonipsec fork: https://github.com/RichTiTAN/crimsonipsec)  
+usque: https://github.com/GeorgeXie2333/usque-app (usque-headless fork: https://github.com/RichTiTAN/usque-headless)  
+awg: https://github.com/amnezia-vpn/amnezia-box (fork: https://github.com/RichTiTAN/amnezia-box)
 
 __Donations:__ 
 - If you want to support the project or me you can do so by sending your desired amount to one of these wallet addresses:

@@ -21,6 +21,8 @@ namespace CrimsonX.Services
 
         public const string AetherExe = "aether";
 
+        public const string UsqueExe = "usque-headless";
+
         public static bool Portable { get; set; }
 
         public static string InstallDir { get; } = TrimSeparators(AppContext.BaseDirectory);
@@ -49,6 +51,11 @@ namespace CrimsonX.Services
 
         public static string AetherStateDir
             => Portable ? Path.Combine(InstallDir, "Data", "aether") : Path.Combine(StateDir, "aether");
+
+        public static string UsqueDir { get; } = Path.Combine(InstallDir, "Data", "usque");
+
+        public static string UsqueStateDir
+            => Portable ? Path.Combine(InstallDir, "Data", "usque") : Path.Combine(StateDir, "usque");
 
         public static string Resolve(string? relative)
         {
@@ -86,6 +93,7 @@ namespace CrimsonX.Services
             || rel.StartsWith("Data/sing_box", StringComparison.OrdinalIgnoreCase)
             || rel.StartsWith("Data/awg", StringComparison.OrdinalIgnoreCase)
             || rel.StartsWith("Data/aether", StringComparison.OrdinalIgnoreCase)
+            || rel.StartsWith("Data/usque", StringComparison.OrdinalIgnoreCase)
             || rel.StartsWith("Data/ipsec", StringComparison.OrdinalIgnoreCase);
 
         private static string NormalizeRelative(string? relative)

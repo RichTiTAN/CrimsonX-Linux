@@ -17,18 +17,24 @@ README.md
 README_fa.md
 
 [adapted]
+.gitignore
 App.axaml
+Controls/NavigationBar.axaml
+Controls/NavigationBar.axaml.cs
 Controls/QuickSettingsPanel.axaml
 Controls/QuickSettingsPanel.axaml.cs
+CrimsonX.csproj
 CrimsonX.Tests/NavigationWiringTests.cs
 CrimsonX.Tests/PersianLayoutTests.cs
 Dialogs/ConfirmDialog.axaml
+Dialogs/ProtonVerificationDialog.axaml
 Dialogs/TunnelCredentialsDialog.axaml
 Dialogs/UpdateDialog.axaml
 Localization/AppStrings.cs
 MainWindow.Backend.cs
 MainWindow.ConnectFlow.cs
 MainWindow.Disposable.cs
+MainWindow.axaml.cs
 Pages/AppsGamesOverlay.axaml
 Pages/AppsGamesOverlay.axaml.cs
 Pages/SettingsPage.axaml
@@ -37,13 +43,22 @@ Pages/SettingsPage.PerConfigAdapter.cs
 Pages/SplitTunnelPage.axaml.cs
 Properties/PublishProfiles/FolderProfile.pubxml
 Services/AppCustomConfigStore.cs
+Services/AppPaths.cs
 Services/AppRulesSingboxBuilder.cs
+Services/BootstrapDns.cs
 Services/ConfigTester.cs
 Services/ConfigValidator.cs
+Services/CountryExitFeed.cs
 Services/EngineConfigWriters.cs
 Services/IpsecEngine.cs
 Services/ProcessService.cs
+Services/Proton/ProtonExitCache.cs
+Services/Proton/ProtonLocations.cs
 Services/TunnelEngine.cs
+Services/TunnelResolver.cs
+Services/UpdateService.cs
+Services/WarpService.cs
+THIRD-PARTY-NOTICES.txt
 pack-linux.ps1
 install/install.sh
 
@@ -53,4 +68,6 @@ Data\ipsec\crimsonipsec.exe=Data/ipsec/crimsonipsec
 Data\awg\amnezia-box.exe=Data/awg/amnezia-box
 Data\sing_box\sing-box.exe=Data/sing_box/sing-box
 Data\xray\xray.exe=Data/xray/xray
+Data\aether\aether.exe=Data/aether/aether
+Data\usque\usque-headless.exe=Data/usque/usque-headless
 tools\build-ipsec.ps1=tools/build-ipsec-linux.ps1

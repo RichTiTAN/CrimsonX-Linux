@@ -8,6 +8,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Collections.Specialized;
 using System.Linq;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
@@ -48,6 +49,9 @@ namespace CrimsonX.Pages
         private bool _optInit;
         private bool _optLayoutHooked;
         private bool _optPassQueued;
+        private bool _optRowsDirty = true;
+        private bool _optRowsFull = true;
+        private int _optRowsProcessed;
         private bool _optRunning;
         private bool _optReady;
         private bool _optOnConnect;
@@ -180,7 +184,7 @@ namespace CrimsonX.Pages
             {
                 _optLayoutHooked = true;
                 this.LayoutUpdated += Optimize_LayoutUpdated;
-                _ruleRows.CollectionChanged += (s, e) => PostOptimizePass();
+                _ruleRows.CollectionChanged += OnRuleRowsChanged;
             }
             _optWatchTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
             _optWatchTimer.Tick += Optimize_WatchTick;
@@ -192,9 +196,25 @@ namespace CrimsonX.Pages
         {
             if (!_optInit) return;
             PositionOptimizeToggle();
+            if (_optRowsDirty) QueueOptimizePass();
         }
 
-        private void PostOptimizePass()
+        private void OnRuleRowsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+        {
+            bool appended = e.Action == NotifyCollectionChangedAction.Add
+                && !_optRowsFull
+                && e.NewStartingIndex >= 0
+                && e.NewStartingIndex == _optRowsProcessed;
+            if (!appended)
+            {
+                _optRowsFull = true;
+                _optRowsProcessed = 0;
+            }
+            _optRowsDirty = true;
+            QueueOptimizePass();
+        }
+
+        private void QueueOptimizePass()
         {
             if (!_optInit || _optPassQueued) return;
             _optPassQueued = true;
@@ -203,6 +223,14 @@ namespace CrimsonX.Pages
                 _optPassQueued = false;
                 OptimizeRefreshUi();
             }, DispatcherPriority.Background);
+        }
+
+        private void PostOptimizePass()
+        {
+            _optRowsFull = true;
+            _optRowsProcessed = 0;
+            _optRowsDirty = true;
+            QueueOptimizePass();
         }
 
         private void Optimize_WatchTick(object? sender, EventArgs e)
@@ -888,11 +916,20 @@ namespace CrimsonX.Pages
             if (_optRegionCombo != null) AS.ApplyToolTip(_optRegionCombo, AS.TtOptimizeRegion);
             if (_optRegionLabel != null) _optRegionLabel.Text = AS.OptimizeRegion;
             LoadOptimizeRegions();
-            foreach (var rowButton in Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(this)
-                         .OfType<Button>()
-                         .Where(b => b.Name == "btnOptimizeItem"))
+            var lstRows = this.FindControl<ItemsControl>("lstRules");
+            if (lstRows != null)
             {
-                AS.ApplyToolTip(rowButton, AS.TtOptimizeItem);
+                for (int i = 0; i < _ruleRows.Count; i++)
+                {
+                    var container = lstRows.ContainerFromIndex(i);
+                    if (container == null) continue;
+                    foreach (var rowButton in Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(container)
+                                 .OfType<Button>()
+                                 .Where(b => b.Name == "btnOptimizeItem"))
+                    {
+                        AS.ApplyToolTip(rowButton, AS.TtOptimizeItem);
+                    }
+                }
             }
             SyncOptimizeText();
             SyncOptimizeToggleVisual();
@@ -1093,6 +1130,7 @@ namespace CrimsonX.Pages
             _optRunning = true;
             _optPendingResult = null;
             _optReady = false;
+            _optRowsDirty = true;
             _optState.Ready = false;
             AppOptimizeStore.Save(_optState);
             _optFillTarget = 0;
@@ -1144,6 +1182,7 @@ namespace CrimsonX.Pages
             _optFoundLabel = result.Label;
             _optFoundPingMs = result.PingMs;
             _optReady = true;
+            _optRowsDirty = true;
             _optState.Ready = true;
             _optState.FoundRaw = result.Raw;
             _optState.FoundLabel = result.Label;
@@ -1160,47 +1199,69 @@ namespace CrimsonX.Pages
 
         private void OptimizeRowPass()
         {
+            if (!_optRowsDirty) return;
             var lst = this.FindControl<ItemsControl>("lstRules");
             if (lst == null) return;
-            var views = (lst.ItemsSource as IEnumerable<AppRuleViewModel>)?.ToList();
-            if (views == null) return;
-            for (int i = 0; i < views.Count; i++)
+            var views = lst.ItemsSource as IList<AppRuleViewModel>;
+            if (views == null)
+            {
+                _optRowsDirty = false;
+                return;
+            }
+            int start = _optRowsFull ? 0 : _optRowsProcessed;
+            if (start < 0 || start > views.Count) start = 0;
+            int processed = views.Count;
+            bool pending = false;
+            for (int i = start; i < views.Count; i++)
             {
                 var container = lst.ContainerFromIndex(i);
-                if (container == null) continue;
-                var view = views[i];
-                InjectOptimizeRowButton(container, view.RuleId);
-                var buttons = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(container)
-                    .OfType<Button>().Where(b => b.Name == "btnOptimizeItem").ToList();
-                if (buttons.Count == 0) continue;
-                bool on = IsRuleOptimized(view.RuleId);
-                foreach (var button in buttons)
+                if (container == null)
                 {
-                    double maxWidth = _optReady ? OptimizeRowRevealWidth : 0;
-                    if (Math.Abs(button.MaxWidth - maxWidth) > 0.5) button.MaxWidth = maxWidth;
-                    double leftMargin = button.Classes.Contains("optRowSpaced") ? OptimizeRowGap : 0;
-                    if (Math.Abs(button.Margin.Left - leftMargin) > 0.5)
-                        button.Margin = new Thickness(leftMargin, 0, 0, 0);
-                    if (on)
-                    {
-                        button.Classes.Remove("activeOpt");
-                        if (button.Content is PathIcon onIcon) onIcon.Foreground = OptimizeRowActiveIconBrush;
-                    }
-                    else
-                    {
-                        button.Classes.Remove("activeOpt");
-                        if (button.Content is PathIcon offIcon) offIcon.Foreground = OptimizeRowIdleIconBrush;
-                    }
+                    processed = i;
+                    pending = true;
+                    break;
                 }
+                ApplyOptimizeRowStyle(container, views[i].RuleId);
+            }
+            _optRowsFull = false;
+            _optRowsProcessed = pending ? processed : views.Count;
+            _optRowsDirty = pending;
+        }
+
+        private void ApplyOptimizeRowStyle(Control container, string ruleId)
+        {
+            var buttons = EnsureOptimizeRowButtons(container, ruleId);
+            if (buttons.Count == 0) return;
+            bool on = IsRuleOptimized(ruleId);
+            double maxWidth = _optReady ? OptimizeRowRevealWidth : 0;
+            foreach (var button in buttons)
+            {
+                if (Math.Abs(button.MaxWidth - maxWidth) > 0.5) button.MaxWidth = maxWidth;
+                double leftMargin = button.Classes.Contains("optRowSpaced") ? OptimizeRowGap : 0;
+                if (Math.Abs(button.Margin.Left - leftMargin) > 0.5)
+                    button.Margin = new Thickness(leftMargin, 0, 0, 0);
+                button.Classes.Remove("activeOpt");
+                if (button.Content is PathIcon icon)
+                    icon.Foreground = on ? OptimizeRowActiveIconBrush : OptimizeRowIdleIconBrush;
             }
         }
 
-        private void InjectOptimizeRowButton(Control container, string ruleId)
+        private List<Button> EnsureOptimizeRowButtons(Control container, string ruleId)
         {
-            var handles = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(container)
-                .OfType<Panel>()
-                .Where(p => p.Name == "DragHandle" || p.Name == "DragHandleDefault")
-                .ToList();
+            List<Button>? buttons = null;
+            List<Panel>? handles = null;
+            foreach (var visual in Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(container))
+            {
+                if (visual is Button existing && existing.Name == "btnOptimizeItem")
+                {
+                    (buttons ??= new List<Button>(1)).Add(existing);
+                }
+                else if (visual is Panel handle && (handle.Name == "DragHandle" || handle.Name == "DragHandleDefault"))
+                {
+                    (handles ??= new List<Panel>(1)).Add(handle);
+                }
+            }
+            if (handles == null) return buttons ?? new List<Button>();
             foreach (var handle in handles)
             {
                 if (handle.Parent is not Grid grid) continue;
@@ -1223,7 +1284,9 @@ namespace CrimsonX.Pages
                 if (spaced) button.Classes.Add("optRowSpaced");
                 Grid.SetColumn(button, insertColumn);
                 grid.Children.Add(button);
+                (buttons ??= new List<Button>(1)).Add(button);
             }
+            return buttons ?? new List<Button>();
         }
 
         private Button BuildOptimizeRowButton(string ruleId, bool spaced)
@@ -1522,6 +1585,7 @@ namespace CrimsonX.Pages
         {
             _optPendingResult = null;
             _optReady = false;
+            _optRowsDirty = true;
             _optFoundRaw = "";
             _optFoundLabel = "";
             _optFoundPingMs = 0;

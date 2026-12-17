@@ -213,6 +213,12 @@ namespace CrimsonX.Services
                 catch { }
             }
         }
+
+        public static void Forget(string path) { }
+
+        public static string? LoadStringUncached(string path) => LoadString(path);
+
+        public static void SaveStringUncached(string path, string content) => SaveString(path, content);
         
         public static Dictionary<string, string> LoadIconCache(string path)
         {

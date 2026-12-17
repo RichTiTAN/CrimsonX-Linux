@@ -34,6 +34,8 @@ Data/sing_box/sing-box
 Data/sing_box/*.dll
 Data/awg/amnezia-box
 Data/aether/aether
+Data/usque/usque-headless
+Data/usque/*.dll
 
 # The test project stays local and is never published
 CrimsonX.Tests/

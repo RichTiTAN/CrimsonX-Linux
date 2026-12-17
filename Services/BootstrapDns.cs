@@ -51,6 +51,8 @@ namespace CrimsonX.Services
 
         private static readonly TimeSpan Cooldown = TimeSpan.FromMinutes(5);
 
+        private const int EndpointStaggerMs = 150;
+
         private static readonly Dictionary<string, Entry> Cache = new Dictionary<string, Entry>(StringComparer.OrdinalIgnoreCase);
 
         private static readonly Dictionary<string, DateTime> FailedUntil = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
@@ -99,41 +101,102 @@ namespace CrimsonX.Services
         private static IReadOnlyList<string> ResolveCore(string host, string sourceAddress, string key)
         {
             var client = ClientFor(sourceAddress);
-            foreach (var endpoint in Endpoints)
+            var (index, found) = ResolveEndpointsAsync(host, client).GetAwaiter().GetResult();
+            if (found.Count > 0)
             {
-                try
-                {
-                    var found = QueryEndpoint(host, endpoint, client);
-                    if (found.Count > 0)
-                    {
-                        SimpleLogger.Log($"[DoH] {host} -> {string.Join(", ", found)} via {new Uri(endpoint.Url).Host}");
-                        return found;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    SimpleLogger.Log($"[DoH] {endpoint.Url} could not answer for {host}: {ex.Message}");
-                }
+                SimpleLogger.Log($"[DoH] {host} -> {string.Join(", ", found)} via {new Uri(Endpoints[index].Url).Host}");
+                return found;
             }
             lock (Sync) FailedUntil[key] = DateTime.UtcNow + Cooldown;
             SimpleLogger.Log($"[DoH] every resolver failed for {host}; skipping DoH for that name for {(int)Cooldown.TotalMinutes} minutes");
             return Array.Empty<string>();
         }
 
-        private static IReadOnlyList<string> QueryEndpoint(string host, Endpoint endpoint, HttpClient client)
+        private static async Task<(int Index, IReadOnlyList<string> Found)> ResolveEndpointsAsync(string host, HttpClient client)
         {
-            string url = endpoint.Url + "?name=" + Uri.EscapeDataString(host) + "&type=A";
-            using var cts = new CancellationTokenSource(QueryTimeout);
-            using var request = new HttpRequestMessage(HttpMethod.Get, url);
-            request.Headers.TryAddWithoutValidation("accept", "application/dns-json");
-            if (endpoint.Host.Length > 0) request.Headers.TryAddWithoutValidation("host", endpoint.Host);
+            var running = new List<Task<(int Index, IReadOnlyList<string> Found)>>(Endpoints.Length);
+            using var cts = new CancellationTokenSource();
+            int next = 0;
+            Task? delay = null;
+            try
+            {
+                while (running.Count > 0 || next < Endpoints.Length)
+                {
+                    if (running.Count == 0)
+                    {
+                        int index = next++;
+                        running.Add(QueryEndpointAsync(host, Endpoints[index], client, index, cts.Token));
+                        delay = next < Endpoints.Length ? Task.Delay(EndpointStaggerMs) : null;
+                        continue;
+                    }
+                    var waits = new List<Task>(running.Count + 1);
+                    waits.AddRange(running);
+                    if (delay != null) waits.Add(delay);
+                    await Task.WhenAny(waits).ConfigureAwait(false);
+                    for (int i = 0; i < running.Count; i++)
+                    {
+                        if (!running[i].IsCompleted) continue;
+                        var completed = running[i];
+                        running.RemoveAt(i);
+                        var result = completed.GetAwaiter().GetResult();
+                        if (result.Found.Count > 0)
+                        {
+                            cts.Cancel();
+                            if (running.Count > 0)
+                            {
+                                try { await Task.WhenAll(running).ConfigureAwait(false); } catch { }
+                            }
+                            return result;
+                        }
+                        i--;
+                    }
+                    if (delay != null && delay.IsCompleted)
+                    {
+                        delay = null;
+                        if (next < Endpoints.Length)
+                        {
+                            int index = next++;
+                            running.Add(QueryEndpointAsync(host, Endpoints[index], client, index, cts.Token));
+                            delay = next < Endpoints.Length ? Task.Delay(EndpointStaggerMs) : null;
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                cts.Cancel();
+            }
+            return (-1, Array.Empty<string>());
+        }
 
-            Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> sender = Sender;
-            Task<HttpResponseMessage> pending = sender != null ? sender(request, cts.Token) : client.SendAsync(request, cts.Token);
-            using var response = pending.GetAwaiter().GetResult();
-            if (!response.IsSuccessStatusCode) return Array.Empty<string>();
-            string body = response.Content.ReadAsStringAsync(cts.Token).GetAwaiter().GetResult();
-            return ParseAnswers(body);
+        private static async Task<(int Index, IReadOnlyList<string> Found)> QueryEndpointAsync(
+            string host, Endpoint endpoint, HttpClient client, int index, CancellationToken cancel)
+        {
+            try
+            {
+                string url = endpoint.Url + "?name=" + Uri.EscapeDataString(host) + "&type=A";
+                using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+                cts.CancelAfter(QueryTimeout);
+                using var request = new HttpRequestMessage(HttpMethod.Get, url);
+                request.Headers.TryAddWithoutValidation("accept", "application/dns-json");
+                if (endpoint.Host.Length > 0) request.Headers.TryAddWithoutValidation("host", endpoint.Host);
+
+                Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> sender = Sender;
+                Task<HttpResponseMessage> pending = sender != null ? sender(request, cts.Token) : client.SendAsync(request, cts.Token);
+                using var response = await pending.ConfigureAwait(false);
+                if (!response.IsSuccessStatusCode) return (index, Array.Empty<string>());
+                string body = await response.Content.ReadAsStringAsync(cts.Token).ConfigureAwait(false);
+                return (index, ParseAnswers(body));
+            }
+            catch (OperationCanceledException) when (cancel.IsCancellationRequested)
+            {
+                return (index, Array.Empty<string>());
+            }
+            catch (Exception ex)
+            {
+                SimpleLogger.Log($"[DoH] {endpoint.Url} could not answer for {host}: {ex.Message}");
+                return (index, Array.Empty<string>());
+            }
         }
 
         private static HttpClient ClientFor(string sourceAddress)

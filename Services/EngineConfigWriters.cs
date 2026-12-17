@@ -802,7 +802,8 @@ namespace CrimsonX.Services
                 "sing-box",
                 "amnezia-box",
                 "crimsonipsec",
-                "aether"
+                "aether",
+                "usque-headless"
             };
             if (currentExe.Length > 0 && !systemBypassApps.Contains(currentExe.ToLowerInvariant()))
                 systemBypassApps.Add(currentExe.ToLowerInvariant());
@@ -862,7 +863,7 @@ namespace CrimsonX.Services
                         // Rules match top-down, so the engines have to be handed their own IPv6 route *above* the
                         // reject: a rejected packet never gets a second chance. aether lives here so it keeps
                         // reaching its IPv6 WARP gateways, and the tun can never kill that connection.
-                        var engineApps = new List<string> { AppPaths.XrayExe, AppPaths.SingboxExe, AppPaths.AwgExe, "crimsonipsec", "conjure-client", "dnstt-client", AppPaths.AetherExe };
+                        var engineApps = new List<string> { AppPaths.XrayExe, AppPaths.SingboxExe, AppPaths.AwgExe, "crimsonipsec", "conjure-client", "dnstt-client", AppPaths.AetherExe, AppPaths.UsqueExe };
                         sbRules.Add(new { inbound = new[] { TunInboundTag }, process_name = engineApps.ToArray(), ip_cidr = new[] { "::/0" }, action = "route", outbound = "direct" });
                         sbRules.Add(new { ip_is_private = true, action = "route", outbound = "direct" });
                         sbRules.Add(new { ip_cidr = new[] { "::/0" }, action = "reject" });

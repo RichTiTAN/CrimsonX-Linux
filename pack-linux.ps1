@@ -23,7 +23,8 @@ param(
     [string]$OutDir = 'E:\Desktop\CrimsonXAvalonia\Linux',
     [string]$Work   = 'D:\cache\pack',
     [string]$AwgDir = 'D:\cache\pack\awg',
-    [string]$IpsecDir = ''
+    [string]$IpsecDir = '',
+    [string]$UsqueDir = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -35,14 +36,15 @@ $ProjectRoot = 'E:\Desktop\CrimsonXLinux'
 $Project     = Join-Path $ProjectRoot 'CrimsonX.csproj'
 $XrayVersion   = 'v26.11.9'
 $SbVersion     = 'v1.14.4'
-$AetherVersion = 'v2.4.0'
+$AetherVersion = 'v2.5.0'
 
 if (-not $IpsecDir) { $IpsecDir = Join-Path $ProjectRoot 'dist\ipsec' }
+if (-not $UsqueDir) { $UsqueDir = Join-Path $ProjectRoot 'dist\usque' }
 
 $Targets = @(
-    @{ Rid = 'linux-x64';   Tag = 'x64';   Awg = 'amd64'; Xray = 'Xray-linux-64.zip';        Sb = 'sing-box-1.14.4-linux-amd64.tar.gz'; Aether = 'aether-linux-x86_64.tar.gz'; AetherSha = '975e4efd46613ad51b7c62b2f5a73fc34fd9661cc15ed273ab816341bfcc2fd1' },
-    @{ Rid = 'linux-arm64'; Tag = 'arm64'; Awg = 'arm64'; Xray = 'Xray-linux-arm64-v8a.zip'; Sb = 'sing-box-1.14.4-linux-arm64.tar.gz'; Aether = 'aether-linux-arm64.tar.gz'; AetherSha = '23a556b8ec0a234d6ed6517e7c9b9477e31889117f7b1958a382e9fa88c4bab8' },
-    @{ Rid = 'linux-arm';   Tag = 'arm';   Awg = 'arm';   Xray = 'Xray-linux-arm32-v7a.zip'; Sb = 'sing-box-1.14.4-linux-armv7.tar.gz'; Aether = 'aether-linux-armv7.tar.gz'; AetherSha = '5ce0214e18e52879059f664c29a69b8af5cf95b25ecb8905bf0667be3eb3d202' }
+    @{ Rid = 'linux-x64';   Tag = 'x64';   Awg = 'amd64'; Xray = 'Xray-linux-64.zip';        Sb = 'sing-box-1.14.4-linux-amd64.tar.gz'; Aether = 'aether-linux-x86_64.tar.gz'; AetherSha = '9568f2a608bc8807edd8e9730199905748b45cf4751d460570fa99045db74ca3' },
+    @{ Rid = 'linux-arm64'; Tag = 'arm64'; Awg = 'arm64'; Xray = 'Xray-linux-arm64-v8a.zip'; Sb = 'sing-box-1.14.4-linux-arm64.tar.gz'; Aether = 'aether-linux-arm64.tar.gz'; AetherSha = '5ec83bc752b77d5413e6699ec1e4b734d6ceeded238be911a2dbd08f314cb679' },
+    @{ Rid = 'linux-arm';   Tag = 'arm';   Awg = 'arm';   Xray = 'Xray-linux-arm32-v7a.zip'; Sb = 'sing-box-1.14.4-linux-armv7.tar.gz'; Aether = 'aether-linux-armv7.tar.gz'; AetherSha = '4145bca3e4d439b8698f6055cabb43f60d44006fb9c3ee90f5068bd641075bb6' }
 )
 
 $GeoFiles = [ordered]@{
@@ -151,6 +153,24 @@ foreach ($t in $Targets) {
     if ($aetherLicenses) {
         Copy-Item -LiteralPath $aetherLicenses.FullName -Destination (Join-Path $Package 'Licenses\Aether') -Recurse -Force
     }
+
+    # ── usque (Cloudflare WARP headless engine) ─────────────────────────────
+    $usqueSrc = Join-Path $UsqueDir $t.Tag
+    $usqueExe = Join-Path $usqueSrc 'usque-headless'
+    if (-not (Test-Path -LiteralPath $usqueExe)) {
+        throw "usque-headless for $($t.Rid) is missing: expected $usqueExe (place the Linux usque-headless binary there)"
+    }
+    $usqueSha = "$usqueExe.sha256"
+    if (Test-Path -LiteralPath $usqueSha) {
+        $expected = ((Get-Content -LiteralPath $usqueSha -Raw).Trim() -split '\s+')[0].ToLowerInvariant()
+        $actual = (Get-FileHash -LiteralPath $usqueExe -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ($expected.Length -eq 64 -and $actual -ne $expected) {
+            throw "usque-headless checksum mismatch for $($t.Rid): got $actual"
+        }
+    }
+    $usqueOut = Join-Path $Package 'Data\usque'
+    New-Item -ItemType Directory -Force -Path $usqueOut | Out-Null
+    Copy-Item -LiteralPath $usqueExe -Destination (Join-Path $usqueOut 'usque-headless') -Force
 
     # ── amnezia-box (AmneziaWG engine) ──────────────────────────────────────
     $awgSrc = Join-Path $AwgDir $t.Awg

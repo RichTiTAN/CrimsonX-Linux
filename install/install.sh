@@ -90,6 +90,7 @@ if [ -f "$DEST/Data/xray/xray" ]; then chmod +x "$DEST/Data/xray/xray"; fi
 if [ -f "$DEST/Data/sing_box/sing-box" ]; then chmod +x "$DEST/Data/sing_box/sing-box"; fi
 if [ -f "$DEST/Data/awg/amnezia-box" ]; then chmod +x "$DEST/Data/awg/amnezia-box"; fi
 if [ -f "$DEST/Data/aether/aether" ]; then chmod +x "$DEST/Data/aether/aether"; fi
+if [ -f "$DEST/Data/usque/usque-headless" ]; then chmod +x "$DEST/Data/usque/usque-headless"; fi
 if [ -f "$DEST/Data/ipsec/crimsonipsec" ]; then chmod +x "$DEST/Data/ipsec/crimsonipsec"; fi
 
 # Files unpacked from a Windows drive (or a zip made on Windows) arrive
@@ -100,6 +101,7 @@ if [ -f "$DEST/Data/xray/xray" ]; then chmod +x "$DEST/Data/xray/xray"; fi
 if [ -f "$DEST/Data/sing_box/sing-box" ]; then chmod +x "$DEST/Data/sing_box/sing-box"; fi
 if [ -f "$DEST/Data/awg/amnezia-box" ]; then chmod +x "$DEST/Data/awg/amnezia-box"; fi
 if [ -f "$DEST/Data/aether/aether" ]; then chmod +x "$DEST/Data/aether/aether"; fi
+if [ -f "$DEST/Data/usque/usque-headless" ]; then chmod +x "$DEST/Data/usque/usque-headless"; fi
 if [ -f "$DEST/Data/ipsec/crimsonipsec" ]; then chmod +x "$DEST/Data/ipsec/crimsonipsec"; fi
 
 # ── fonts ────────────────────────────────────────────────────────────────────
