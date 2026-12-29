@@ -11,10 +11,14 @@
 # and files that are byte-identical to the Windows baseline.
 
 [rewrite]
-Documentation.md
-Documentation_fa.md
+Docs/Documentation.md
+Docs/Documentation_fa.md
+Docs/Documentation_ru.md
+Docs/Documentation_zh.md
+Docs/README_fa.md
+Docs/README_ru.md
+Docs/README_zh.md
 README.md
-README_fa.md
 
 [adapted]
 .gitignore

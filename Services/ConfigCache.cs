@@ -199,7 +199,7 @@ namespace CrimsonX.Services
             }
         }
 
-        public static void SaveString(string path, string content)
+        public static bool SaveString(string path, string content)
         {
             lock (Sync)
             {
@@ -209,8 +209,13 @@ namespace CrimsonX.Services
                     string dir = Path.GetDirectoryName(path);
                     if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir)) Directory.CreateDirectory(dir);
                     WriteAtomic(path, Encrypt(plainBytes));
+                    return true;
                 }
-                catch { }
+                catch (Exception ex)
+                {
+                    SimpleLogger.Log(ex);
+                    return false;
+                }
             }
         }
 
@@ -218,7 +223,7 @@ namespace CrimsonX.Services
 
         public static string? LoadStringUncached(string path) => LoadString(path);
 
-        public static void SaveStringUncached(string path, string content) => SaveString(path, content);
+        public static bool SaveStringUncached(string path, string content) => SaveString(path, content);
         
         public static Dictionary<string, string> LoadIconCache(string path)
         {

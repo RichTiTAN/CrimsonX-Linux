@@ -38,7 +38,7 @@ public partial class MainWindow : Window
     private AppState _state;
 
     private int? _xrayDebugPid, _sbDebugPid;
-    private int? _xrayPid, _sbPid;
+    private int? _sbPid;
     private bool _closeDeferred;
 
     private DispatcherTimer? _autoBootTimer; 
@@ -1005,23 +1005,6 @@ public partial class MainWindow : Window
         {
             var themeBrush = this.Resources[$"Theme{themeName}Brush"];
             this.Resources["ThemeCurrentBrush"] = themeBrush;
-            if (themeBrush is global::Avalonia.Media.LinearGradientBrush gradient)
-            {
-                var stops = new global::Avalonia.Media.GradientStops();
-                foreach (var stop in gradient.GradientStops)
-                {
-                    var color = stop.Color;
-                    stops.Add(new global::Avalonia.Media.GradientStop(
-                        global::Avalonia.Media.Color.FromArgb((byte)System.Math.Round(color.A * 0.8), color.R, color.G, color.B),
-                        stop.Offset));
-                }
-                this.Resources["ThemeCurrentHighlightBrush"] = new global::Avalonia.Media.LinearGradientBrush
-                {
-                    StartPoint = gradient.StartPoint,
-                    EndPoint = gradient.EndPoint,
-                    GradientStops = stops
-                };
-            }
         }
     }
 
@@ -1124,8 +1107,6 @@ public partial class MainWindow : Window
         int tabIndex = TabIndexFor(viewName);
         if (tabIndex >= 0) carousel.SelectedIndex = tabIndex;
         bool onHomeTab = viewName == "Home";
-        _homeTabActive = onHomeTab;
-        CrimsonX.Controls.AnimatedBackground.Instance?.SetHomeTabActive(_homeTabActive);
         var panTabDarken = this.FindControl<global::Avalonia.Controls.Border>("panTabDarken");
         if (panTabDarken != null)
         {

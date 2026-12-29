@@ -52,7 +52,7 @@ holds the installer and desktop entry those archives ship; keep them LF-only —
 `.gitattributes` pins that, because a CRLF `install.sh` fails on Linux with
 `bad interpreter`.
 
-The proxy engines (Xray, sing-box, amnezia-box, aether, crimsonipsec) are not in
+The proxy engines (Xray, sing-box, amnezia-box, aether, crimsonipsec, usque-headless) are not in
 the repository. The app builds and starts without them, but cannot tunnel.
 
 Please keep the existing header block in every source file, match the style of

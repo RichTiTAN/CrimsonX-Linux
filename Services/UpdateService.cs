@@ -15,6 +15,7 @@ using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Sockets;
+using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Threading;
@@ -37,7 +38,7 @@ namespace CrimsonX.Services
 
     public static class UpdateService
     {
-        public const string AppVersion = "3.4.1";
+        public const string AppVersion = "3.4.2";
 
         private const string DefaultVersionUrl  = "https://raw.githubusercontent.com/RichTiTAN/CrimsonX-Linux/main/version.json";
         private const string DefaultReleaseBase = "https://github.com/RichTiTAN/CrimsonX-Linux/releases/latest/download";
@@ -45,6 +46,8 @@ namespace CrimsonX.Services
         private const string DefaultChangelogUrl = "https://api.github.com/repos/RichTiTAN/CrimsonX-Linux/releases?per_page=3";
         private const int ChangelogMaxEntries = 3;
         private const int ChangelogMaxBody = 4000;
+        private const string UpdateKeyModulus = "v3ReWBNksmkaedBGxQoJY8Us3sBFYWG4+XM/y2CRpLBh04xio25G/Z1zMUBODWfA2p2trxmY5vU4fooEwKrFazKSyj5OEviA89sRVdImzYw67up15yjHSJYQKui5/VIH5EZfNMVfKGKp2ZelCv4cACuI9QfX9fbpZmEwscmVaUg19neYzXgzxVjP0AYgcP+572bViZWFwcQJvjqI/p74PRKY+fHDNSNdXTQGktMuk6jeKoznIcNTh56Q+P705IXKB0CJlDz07emxsb4U2TWJwLHc0BnjBIohlbHgxeS3OaAN52xKNr5tg7yktcBqAImTO6o6dZVFQ/wDG14uSdIH5gkeuf1AOeRYvYNfQ557tMAXvxzIbqAfSEUad6VubhwSIAH3RUHP7jhkKSUZJchdMtndTGJUpS/ranwjAw3GDEvdAjr95B9RYO5V22ZBd44r4E5vhH6CSnZUjZ9sJCUd0+/Xcpyi8sF5aRPG5wdTS0yFnlpEN43zUZu7dTmCDylh";
+        private const string UpdateKeyExponent = "AQAB";
 
         private static string VersionUrl  => EnvOr("CRIMSONX_VERSION_URL", DefaultVersionUrl);
         private static string ReleaseBase => EnvOr("CRIMSONX_RELEASE_BASE", DefaultReleaseBase);
@@ -183,38 +186,11 @@ namespace CrimsonX.Services
             return new HttpClient(handler) { Timeout = timeout };
         }
 
-        public static async Task<(string? remoteVer, string? remoteMin)> CheckForUpdatesAsync(CancellationToken token = default, bool engineRunning = false, string? mode = null)
-        {
-            bool throughApp = await UseAppProxyAsync(engineRunning, mode).ConfigureAwait(false);
-            string sourceAddress = throughApp ? "" : SelectedSourceAddress();
-            using var client = BuildClient(TimeSpan.FromSeconds(15), throughApp, sourceAddress);
-            var url = $"{VersionUrl}?t={DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
-            try
-            {
-                return await ReadVersionAsync(client, url, token).ConfigureAwait(false);
-            }
-            catch (Exception ex) when (!throughApp && !token.IsCancellationRequested && IsTransportFailure(ex))
-            {
-                string host = new Uri(url).Host;
-                SimpleLogger.Log($"[Update] the check did not answer ({ex.Message}); retrying through DNS and DoH.");
-                IReadOnlyList<string> addresses = Array.Empty<string>();
-                try
-                {
-                    var resolved = await Task.Run(() => TunnelResolver.ResolveDetailed(host, sourceAddress), token)
-                        .WaitAsync(TimeSpan.FromSeconds(12), token).ConfigureAwait(false);
-                    addresses = resolved.Addresses;
-                    if (addresses.Count > 0)
-                        SimpleLogger.Log($"[Update] {host} -> {string.Join(", ", addresses)} via {resolved.Layer}");
-                }
-                catch (Exception resolveError) when (!token.IsCancellationRequested)
-                {
-                    SimpleLogger.Log($"[Update] the DNS/DoH fallback could not resolve {host}: {resolveError.Message}");
-                }
-                if (addresses.Count == 0) throw;
-                using var fallback = BuildDnsFailoverClient(TimeSpan.FromSeconds(15), addresses, sourceAddress);
-                return await ReadVersionAsync(fallback, url, token).ConfigureAwait(false);
-            }
-        }
+        public static Task<(string? remoteVer, string? remoteMin)> CheckForUpdatesAsync(
+            CancellationToken token = default, bool engineRunning = false, string? mode = null)
+            => FetchWithDnsFallbackAsync(
+                $"{VersionUrl}?t={DateTimeOffset.UtcNow.ToUnixTimeSeconds()}",
+                "Update", ReadVersionAsync, token, engineRunning, mode);
 
         private static async Task<T> FetchWithDnsFallbackAsync<T>(
             string url, string logTag, Func<HttpClient, string, CancellationToken, Task<T>> read,
@@ -371,6 +347,7 @@ namespace CrimsonX.Services
                         }
                     }
                 }
+                await VerifyDownloadAsync(fileClient, archiveUrl, archivePath, token).ConfigureAwait(false);
                 if (Directory.Exists(extPath)) Directory.Delete(extPath, true);
                 Dispatcher.UIThread.Post(() =>
                 {
@@ -512,6 +489,66 @@ namespace CrimsonX.Services
             psi.ArgumentList.Add($"if command -v setsid >/dev/null 2>&1; then setsid sh {Quote(scriptPath, "Update script path")} </dev/null >/dev/null 2>&1 & else nohup sh {Quote(scriptPath, "Update script path")} </dev/null >/dev/null 2>&1 & fi");
             using (Process.Start(psi))
             {
+            }
+        }
+
+        private static async Task VerifyDownloadAsync(HttpClient client, string archiveUrl, string archivePath, CancellationToken token)
+        {
+            byte[] hash = await Task.Run(() =>
+            {
+                using var stream = File.OpenRead(archivePath);
+                return SHA256.HashData(stream);
+            }, token).ConfigureAwait(false);
+
+            string? checksumText = await TryFetchSmallTextAsync(client, archiveUrl + ".sha256", token).ConfigureAwait(false);
+            if (checksumText != null)
+            {
+                string expected = (checksumText.Trim().Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "").ToLowerInvariant();
+                string actual = Convert.ToHexString(hash).ToLowerInvariant();
+                if (expected.Length != 64 || !string.Equals(expected, actual, StringComparison.Ordinal))
+                    throw new InvalidDataException("The downloaded update is corrupt (checksum mismatch). It will be re-downloaded next time.");
+            }
+
+            string? signatureText = await TryFetchSmallTextAsync(client, archiveUrl + ".sig", token).ConfigureAwait(false);
+            if (signatureText != null)
+            {
+                byte[] signature;
+                try { signature = Convert.FromBase64String(signatureText.Trim()); }
+                catch (FormatException) { throw new InvalidDataException("The downloaded update is corrupt (signature unreadable). It will be re-downloaded next time."); }
+                if (!VerifyUpdateSignature(hash, signature))
+                    throw new InvalidDataException("The downloaded update is corrupt (signature mismatch). It will be re-downloaded next time.");
+            }
+        }
+
+        private static async Task<string?> TryFetchSmallTextAsync(HttpClient client, string url, CancellationToken token)
+        {
+            try
+            {
+                using var res = await client.GetAsync(url, token).ConfigureAwait(false);
+                if (!res.IsSuccessStatusCode) return null;
+                return await res.Content.ReadAsStringAsync(token).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                return null;
+            }
+        }
+
+        private static bool VerifyUpdateSignature(byte[] hash, byte[] signature)
+        {
+            try
+            {
+                using var rsa = RSA.Create();
+                rsa.ImportParameters(new RSAParameters
+                {
+                    Modulus = Convert.FromBase64String(UpdateKeyModulus),
+                    Exponent = Convert.FromBase64String(UpdateKeyExponent)
+                });
+                return rsa.VerifyHash(hash, signature, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+            }
+            catch (Exception ex) when (ex is CryptographicException or FormatException)
+            {
+                return false;
             }
         }
 

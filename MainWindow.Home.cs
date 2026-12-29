@@ -466,7 +466,6 @@ public partial class MainWindow
     private bool _sparkWanted;
     private bool _readoutCompact;
     private bool _graphAnimationPaused;
-    private bool _homeTabActive = true;
     private const bool GraphSlideEnabled = true;
     private const double GraphSlideFps = 18.0;
     private const int GraphSlideMs = 1500;

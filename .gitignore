@@ -30,8 +30,10 @@ dist/
 Data/ipsec/*.exe
 Data/ipsec/crimsonipsec
 Data/xray/xray
+Data/xray/*.dat
 Data/sing_box/sing-box
 Data/sing_box/*.dll
+Data/sing_box/*.so
 Data/awg/amnezia-box
 Data/aether/aether
 Data/usque/usque-headless
@@ -39,3 +41,8 @@ Data/usque/*.dll
 
 # The test project stays local and is never published
 CrimsonX.Tests/
+
+# Local build entry
+build.cmd
+build.ps1
+pack-linux.ps1

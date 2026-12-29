@@ -310,6 +310,7 @@ namespace CrimsonX.Services
                 return close > 0 ? text.Substring(1, close - 1) : text.TrimStart('[');
             }
             if (text.Length == 0) return "";
+            if (IPAddress.TryParse(text, out _)) return text;
             int colon = text.LastIndexOf(':');
             if (colon > 0 && int.TryParse(text.Substring(colon + 1), out _)) return text.Substring(0, colon);
             return text;

@@ -180,7 +180,6 @@ namespace CrimsonX.Pages
             var chipsView = this.FindControl<ItemsControl>("lstSubscriptions");
             _subscriptionChips = chips;
             if (chipsView != null) chipsView.ItemsSource = chips;
-            Dispatcher.UIThread.Post(SyncSubscriptionChipClasses, DispatcherPriority.Background);
 
             var add = this.FindControl<Button>("btnSubscriptionAdd");
             if (add != null)
@@ -229,25 +228,6 @@ namespace CrimsonX.Pages
                 }
                 UpdateSubscriptionScrollButton();
             }, DispatcherPriority.Background);
-        }
-
-        private void SyncSubscriptionChipClasses()
-        {
-            var list = this.FindControl<ItemsControl>("lstSubscriptions");
-            if (list == null) return;
-            foreach (var border in list.GetVisualDescendants().OfType<Border>()
-                         .Where(border => border.Classes.Contains("subChip")))
-            {
-                if (border.DataContext is not SubscriptionChipItem chip) continue;
-                if (chip.IsSelected)
-                {
-                    if (!border.Classes.Contains("active")) border.Classes.Add("active");
-                }
-                else
-                {
-                    border.Classes.Remove("active");
-                }
-            }
         }
 
         internal void ReloadSubscriptionsFromStore()
@@ -458,7 +438,6 @@ namespace CrimsonX.Pages
             var btnToggle = this.FindControl<Button>("btnSubscriptionsToggle");
             pan.MaxHeight = expanded ? 450 : 0;
             pan.Opacity = expanded ? 1 : 0;
-            if (expanded) Dispatcher.UIThread.Post(SyncSubscriptionChipClasses, DispatcherPriority.Background);
             if (ico != null) ico.RenderTransform = new RotateTransform(expanded ? 180 : 0);
             if (panToggle != null) panToggle.CornerRadius = expanded ? new CornerRadius(8, 8, 0, 0) : new CornerRadius(8);
             if (btnToggle != null) btnToggle.CornerRadius = expanded ? new CornerRadius(8, 8, 0, 0) : new CornerRadius(8);
@@ -819,7 +798,6 @@ namespace CrimsonX.Pages
             _selectedSubscriptionId = chip.Id;
             foreach (var item in _subscriptionChips)
                 item.IsSelected = AppSubscriptionStore.SameId(item.Id, _selectedSubscriptionId);
-            SyncSubscriptionChipClasses();
             SetSubscriptionPoolToggle(SelectedSubscription()?.AddToPool == true);
             RefreshSubscriptionConfigs();
         }

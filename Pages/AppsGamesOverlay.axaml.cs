@@ -174,6 +174,7 @@ public partial class AppsGamesOverlay : UserControl
     private long _renderedSignature;
     private string _renderedFilterKey = "";
     private bool _rowsReleased;
+    private bool _rowsStreaming;
 
     private int _ruleStreamGeneration;
 
@@ -339,8 +340,7 @@ public partial class AppsGamesOverlay : UserControl
         _overlayFillBorder = null;
         _overlayBreathBorder = null;
         _overlayFillScale = null;
-        _dragHelper?.Detach();
-        _dragHelper = null;
+        ReleaseDragHelper();
         _searchDebounceTimer?.Stop();
         _scrollIdleTimer?.Stop();
     }
@@ -349,8 +349,7 @@ public partial class AppsGamesOverlay : UserControl
     {
         _searchDebounceTimer?.Stop();
         _scrollIdleTimer?.Stop();
-        _dragHelper?.Detach();
-        _dragHelper = null;
+        _dragHelper?.Cancel();
         if (!string.IsNullOrEmpty(_editingRuleId) || !string.IsNullOrEmpty(_editingDefaultRuleId)) return;
         if (_isClosing || _isClosingDefaultEditor) return;
         var panEditor = this.FindControl<Border>("panEditor");
@@ -360,6 +359,7 @@ public partial class AppsGamesOverlay : UserControl
         if (_ruleRows.Count == 0) return;
         _ruleStreamGeneration++;
         _ruleRows.Clear();
+        _rowsStreaming = false;
         _rowsReleased = true;
         GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: false, compacting: false);
     }
@@ -396,6 +396,7 @@ public partial class AppsGamesOverlay : UserControl
     public void LoadRules()
     {
         using var _busy = CrimsonX.Services.UiBusy.Scope("apps & games rules");
+        EnsureDragHelper();
         _rules = AppRulesService.Load();
         EnsureDefaultRules();
         if (_rowsReleased || RulesSignature(_rules) != _renderedSignature || FilterKey() != _renderedFilterKey)
@@ -418,11 +419,8 @@ public partial class AppsGamesOverlay : UserControl
 
     // ── Rules List & Adapters UI ──
 
-    private void RefreshList(bool stream = false)
+    private IEnumerable<AppGameRule> FilteredRules()
     {
-        using var _busy = CrimsonX.Services.UiBusy.Scope("apps & games list");
-        var lst = this.FindControl<ItemsControl>("lstRules");
-        if (lst == null) return;
         var filtered = _rules.AsEnumerable();
         if (_currentFilter == "GAMES") filtered = filtered.Where(r => r.AppType == "Game");
         else if (_currentFilter == "LAUNCHERS") filtered = filtered.Where(r => r.AppType == "Launcher");
@@ -434,11 +432,20 @@ public partial class AppsGamesOverlay : UserControl
                 (r.ExeName ?? "").Contains(st, StringComparison.OrdinalIgnoreCase)
                 || (r.DisplayName ?? "").Contains(st, StringComparison.OrdinalIgnoreCase));
         }
-        var viewModels = filtered.Select(r => new AppRuleViewModel(r)).ToList();
+        return filtered;
+    }
+
+    private void RefreshList(bool stream = false)
+    {
+        using var _busy = CrimsonX.Services.UiBusy.Scope("apps & games list");
+        var lst = this.FindControl<ItemsControl>("lstRules");
+        if (lst == null) return;
+        var viewModels = FilteredRules().Select(r => new AppRuleViewModel(r)).ToList();
         if (!ReferenceEquals(lst.ItemsSource, _ruleRows)) lst.ItemsSource = _ruleRows;
         _renderedSignature = RulesSignature(_rules);
         _renderedFilterKey = FilterKey();
         _rowsReleased = false;
+        _rowsStreaming = stream;
         int generation = ++_ruleStreamGeneration;
         _ruleRows.Clear();
         if (!stream)
@@ -460,7 +467,11 @@ public partial class AppsGamesOverlay : UserControl
     {
         int to = System.Math.Min(from + RuleRowBatchSize, viewModels.Count);
         for (int i = from; i < to; i++) _ruleRows.Add(viewModels[i]);
-        if (to >= viewModels.Count) PostEditorRehosts();
+        if (to >= viewModels.Count)
+        {
+            _rowsStreaming = false;
+            PostEditorRehosts();
+        }
         return to;
     }
 
@@ -2272,14 +2283,21 @@ catch (Exception ex)
         protected override void OnAttachedToVisualTree(Avalonia.VisualTreeAttachmentEventArgs e)
         {
             base.OnAttachedToVisualTree(e);
-            if (_dragHelper == null)
-            {
-                var lst = this.FindControl<global::Avalonia.Controls.ItemsControl>("lstRules");
-                if (lst != null)
-                {
-                    _dragHelper = new CrimsonX.Helpers.DragReorderHelper(lst, new[] { "DragHandle", "DragHandleDefault" }, OnItemReordered);
-                }
-            }
+            EnsureDragHelper();
+        }
+
+        private void EnsureDragHelper()
+        {
+            if (_dragHelper != null) return;
+            var lst = this.FindControl<global::Avalonia.Controls.ItemsControl>("lstRules");
+            if (lst == null) return;
+            _dragHelper = new CrimsonX.Helpers.DragReorderHelper(lst, new[] { "DragHandle", "DragHandleDefault" }, OnItemReordered);
+        }
+
+        private void ReleaseDragHelper()
+        {
+            _dragHelper?.Detach();
+            _dragHelper = null;
         }
 
         public void ApplyLanguage()
@@ -2438,8 +2456,24 @@ catch (Exception ex)
                 bool wasEnabled = rule.IsEnabled;
                 _rules.Remove(rule);
                 SaveRules(wasEnabled);
-                RefreshList();
+                RemoveRuleRow(rule.Id);
             }
+        }
+
+        private void RemoveRuleRow(string ruleId)
+        {
+            if (_rowsStreaming || _rowsReleased) { RefreshList(); return; }
+            int index = -1;
+            for (int i = 0; i < _ruleRows.Count; i++)
+            {
+                if (!string.Equals(_ruleRows[i].RuleId, ruleId, StringComparison.Ordinal)) continue;
+                index = i;
+                break;
+            }
+            if (index < 0) { RefreshList(); return; }
+            _ruleRows.RemoveAt(index);
+            _renderedSignature = RulesSignature(_rules);
+            _renderedFilterKey = FilterKey();
         }
 
         private void PinRule_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
@@ -2460,8 +2494,55 @@ catch (Exception ex)
                     _rules.Insert(insertAt, rule);
                 }
                 SaveRules(false);
-                RefreshList();
+                ApplyPinOrder(rule);
             }
+        }
+
+        private void ApplyPinOrder(AppGameRule rule)
+        {
+            if (_rowsStreaming || _rowsReleased) { RefreshList(); return; }
+            int oldIndex = -1;
+            for (int i = 0; i < _ruleRows.Count; i++)
+            {
+                if (!string.Equals(_ruleRows[i].RuleId, rule.Id, StringComparison.Ordinal)) continue;
+                oldIndex = i;
+                break;
+            }
+            if (oldIndex < 0) { RefreshList(); return; }
+            int newIndex = 0;
+            bool found = false;
+            foreach (var candidate in FilteredRules())
+            {
+                if (string.Equals(candidate.Id, rule.Id, StringComparison.Ordinal)) { found = true; break; }
+                newIndex++;
+            }
+            if (!found) { RefreshList(); return; }
+            _ruleRows[oldIndex] = new AppRuleViewModel(rule);
+            if (newIndex != oldIndex) _ruleRows.Move(oldIndex, newIndex);
+            _renderedSignature = RulesSignature(_rules);
+            _renderedFilterKey = FilterKey();
+        }
+
+        private void ApplyReorderedRows()
+        {
+            if (_rowsStreaming || _rowsReleased) { RefreshList(); return; }
+            var wanted = FilteredRules().Select(r => r.Id).ToList();
+            if (wanted.Count != _ruleRows.Count) { RefreshList(); return; }
+            for (int slot = 0; slot < wanted.Count; slot++)
+            {
+                if (string.Equals(_ruleRows[slot].RuleId, wanted[slot], StringComparison.Ordinal)) continue;
+                int from = -1;
+                for (int i = slot + 1; i < _ruleRows.Count; i++)
+                {
+                    if (!string.Equals(_ruleRows[i].RuleId, wanted[slot], StringComparison.Ordinal)) continue;
+                    from = i;
+                    break;
+                }
+                if (from < 0) { RefreshList(); return; }
+                _ruleRows.Move(from, slot);
+            }
+            _renderedSignature = RulesSignature(_rules);
+            _renderedFilterKey = FilterKey();
         }
 
         private void NormalizePinOrder()
@@ -2486,7 +2567,7 @@ catch (Exception ex)
                 _rules.Insert(actualNew, temp);
                 NormalizePinOrder();
                 SaveRules(false);
-                RefreshList();
+                ApplyReorderedRows();
             }
         }
 

@@ -138,7 +138,26 @@ public partial class ProfilesPage : UserControl
         list.Clear();
         foreach (var profile in normalized) list.Add(profile);
         ConnectionProfileService.SaveProfiles();
-        RefreshList();
+        ApplyReorderedRows();
+    }
+
+    private void ApplyReorderedRows()
+    {
+        var wanted = ConnectionProfileService.Profiles.Select(profile => profile.Id).ToList();
+        if (wanted.Count != _rows.Count) { RefreshList(); return; }
+        for (int slot = 0; slot < wanted.Count; slot++)
+        {
+            if (string.Equals(_rows[slot].ProfileId, wanted[slot], StringComparison.Ordinal)) continue;
+            int from = -1;
+            for (int i = slot + 1; i < _rows.Count; i++)
+            {
+                if (!string.Equals(_rows[i].ProfileId, wanted[slot], StringComparison.Ordinal)) continue;
+                from = i;
+                break;
+            }
+            if (from < 0) { RefreshList(); return; }
+            _rows.Move(from, slot);
+        }
     }
 
     internal void ReleaseTransientData()
@@ -588,9 +607,9 @@ public partial class ProfilesPage : UserControl
 
     private void FillProtonCombo(string comboName, string? country)
     {
-        string current = ConnectionProfileService.NormalizeCountry(country);
-        var values = new List<string> { ProfilePaths.RandomLocation };
-        var labels = new List<string> { AS.ProfilesLocationRandom };
+        string current = ConnectionProfileService.NormalizeProtonCountry(country);
+        var values = new List<string> { ProfilePaths.RandomLocation, ProfilePaths.AutoLocation };
+        var labels = new List<string> { AS.ProfilesLocationRandom, AS.ProfilesLocationAuto };
         foreach (string code in ProtonLocations.DisplayOrder(ProtonLocations.Codes, AS.IsPersian))
         {
             values.Add(code);

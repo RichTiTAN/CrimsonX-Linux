@@ -20,6 +20,16 @@ namespace CrimsonX.Services
 {
     public static class XrayConfigWriter
     {
+        private static readonly string[] AdBlockFallbackDomains =
+        {
+            "domain:doubleclick.net", "domain:googlesyndication.com", "domain:googleadservices.com",
+            "domain:adservice.google.com", "domain:ads.google.com", "domain:adnxs.com",
+            "domain:adsrvr.org", "domain:criteo.com", "domain:taboola.com", "domain:outbrain.com",
+            "domain:scorecardresearch.com", "domain:quantserve.com", "domain:adcolony.com",
+            "domain:applovin.com", "domain:adjust.com", "domain:appsflyer.com",
+            "domain:branch.io", "domain:kochava.com", "domain:adfox.ru", "domain:adsafeprotected.com"
+        };
+
         public static bool Write(AppConfig config, string xrayDir, System.Collections.Generic.List<JObject>? activeOutbounds = null, Func<string, bool>? isAvailable = null, WarpPlan? warp = null, IReadOnlyList<WarpEndpoint?>? nodeWarp = null)
         {
             var chains = new System.Collections.Generic.List<System.Collections.Generic.List<JObject>>();
@@ -82,9 +92,8 @@ namespace CrimsonX.Services
             {
                 if (!string.Equals(outbound["protocol"]?.ToString(), "socks", StringComparison.OrdinalIgnoreCase))
                     return false;
-                if (outbound["settings"] is not JObject settings) return false;
-                if (settings["servers"] is not JArray servers || servers.Count == 0) return false;
-                string address = servers[0]?["address"]?.ToString() ?? "";
+                if (outbound["settings"] is not JObject) return false;
+                string address = XrayOutboundFormat.EndpointAddress(outbound);
                 return address == "127.0.0.1" || address == "localhost" || address == "::1";
             }
             string selectedIp = (config.SelectedAdapterIp ?? "").Trim();
@@ -111,7 +120,9 @@ namespace CrimsonX.Services
             var blockPorts = new List<string>();
             if (config.EnableAdBlock)
             {
-                blockDomains.AddRange(new[] { "geosite:category-ads-all", "domain:analytics.google.com", "domain:google-analytics.com" });
+                if (File.Exists(Path.Combine(xrayDir, "geosite.dat"))) blockDomains.Add("geosite:category-ads-all");
+                else blockDomains.AddRange(AdBlockFallbackDomains);
+                blockDomains.AddRange(new[] { "domain:analytics.google.com", "domain:google-analytics.com" });
             }
             if (config.EnableDirect && !string.IsNullOrWhiteSpace(config.LastBlockSplit))
             {
@@ -194,14 +205,16 @@ namespace CrimsonX.Services
                                 && activeChains[node - 1] != null && activeChains[node - 1].Count > 0
                                 && XrayLinkParser.IsLocalOutbound(activeChains[node - 1][0]);
                             if (localEntry && copy > 1) continue;
+                            bool nodeUsesWarp = warpActive && !localEntry;
                             string nodeTag = NodeTag(sessionSuffix, node, copy, chainCopies);
                             string baseTag = CloneTag(sessionSuffix, node, copy, chainCopies);
                             for (int h = 0; h < exitHops.Count; h++)
                             {
                                 var clone = (JObject)exitHops[h].DeepClone();
+                                XrayOutboundFormat.Normalize(clone);
                                 clone["tag"] = ExitHopTag(baseTag, h);
                                 ChainThroughDialer(clone, h + 1 < exitHops.Count ? ExitHopTag(baseTag, h + 1) : nodeTag);
-                                DpiBypass.ApplyToXrayOutbound(clone, config);
+                                if (!nodeUsesWarp) DpiBypass.ApplyToXrayOutbound(clone, config);
                                 if (h == 0) proxyCloneTags.Add(clone["tag"]!.ToString());
                                 outbounds.Add(clone);
                             }
@@ -229,12 +242,14 @@ namespace CrimsonX.Services
                     if (chain == null || chain.Count == 0) continue;
                     bool local = XrayLinkParser.IsLocalOutbound(chain[0]);
                     if (local && copy > 1) continue;
+                    bool nodeUsesWarp = warpActive && !local;
                     string tag = NodeTag(sessionSuffix, node + 1, copy, nodeCopies);
                     nodeOutboundTags.Add(tag);
                     var binding = loadBalanceBindings.Count > 0 ? loadBalanceBindings[copy - 1] : pinnedBinding;
                     for (int h = 0; h < chain.Count; h++)
                     {
                         var ob = (JObject)chain[h].DeepClone();
+                        XrayOutboundFormat.Normalize(ob);
                         ob["tag"] = h == 0 ? tag : ExitHopTag(tag, h);
                         string? warpTag = null;
                         if (h == chain.Count - 1 && !local)
@@ -267,7 +282,7 @@ namespace CrimsonX.Services
                                 if (lastStream.Count == 0) ob.Remove("streamSettings");
                             }
                         }
-                        DpiBypass.ApplyToXrayOutbound(ob, config);
+                        if (!nodeUsesWarp) DpiBypass.ApplyToXrayOutbound(ob, config);
                         outbounds.Add(ob);
                     }
                 }
@@ -281,7 +296,7 @@ namespace CrimsonX.Services
                 }
             }
             if (config.EnableAdBlock || (config.EnableDirect && !string.IsNullOrWhiteSpace(config.LastBlockSplit)))
-                outbounds.Add(new { tag = "block", protocol = "blackhole", settings = new { } });
+                outbounds.Add(XrayOutboundFormat.BlockOutbound("block", config.BlockHttpReply));
             outbounds.Add(new { tag = "direct", protocol = "freedom", settings = new { } });
             if (config.EnableDirectUDP && !string.IsNullOrWhiteSpace(config.DirectUdpAdapterIp))
                 outbounds.Add(new { tag = "direct-udp", protocol = "freedom", settings = new { }, sendThrough = config.DirectUdpAdapterIp });
@@ -479,11 +494,8 @@ namespace CrimsonX.Services
                 ["protocol"] = "socks",
                 ["settings"] = new JObject
                 {
-                    ["servers"] = new JArray(new JObject
-                    {
-                        ["address"] = "127.0.0.1",
-                        ["port"] = endpoint.SocksPort
-                    })
+                    ["address"] = "127.0.0.1",
+                    ["port"] = endpoint.SocksPort
                 }
             };
 

@@ -6,72 +6,73 @@ change those terms. The licence text of every component is in the Licenses
 folder, and each component's upstream source is linked below.
 
 Xray-core
-  Component: xray (Data/xray/xray)
+  Component: xray.exe, geosite.dat and geoip.dat (Data\Xray\), all taken unmodified
+             from the same official release archive
   Licence: Mozilla Public License 2.0
-  Licence text: Licenses/Xray-core-LICENSE.txt
+  Licence text: Licenses\Xray-core-LICENSE.txt
   Source: https://github.com/XTLS/Xray-core
 
 sing-box
-  Component: sing-box (Data/sing_box/sing-box)
+  Component: sing-box.exe (Data\sing_box\sing-box.exe)
   Licence: GNU General Public License v3.0 with an additional naming condition
-  Licence text: Licenses/sing-box-LICENSE.txt
+  Licence text: Licenses\sing-box-LICENSE.txt
   Source: https://github.com/SagerNet/sing-box
 
 GeoIP data (sing-geoip)
-  Component: Data/sing_box/rule_sets/{africa,asia,europe,north-america,oceania,south-america}.srs
+  Component: Data\sing_box\rule_sets\{africa,asia,europe,north-america,oceania,south-america}.srs
   Licence: GNU General Public License v3.0 or later
   Copyright (C) 2022 by nekohasekai <contact-sagernet@sekai.icu>
-  Licence text: Licenses/sing-box-LICENSE.txt
+  Licence text: Licenses\sing-box-LICENSE.txt
   Source: https://github.com/SagerNet/sing-geoip
 
 amnezia-box (Amnezia's sing-box fork, AmneziaWG support)
-  Component: amnezia-box (Data/awg/amnezia-box)
+  Component: amnezia-box.exe (Data\awg\amnezia-box.exe)
   Licence: GNU General Public License v3.0 with an additional naming condition
-  Licence text: Licenses/amnezia-box-LICENSE.txt
+  Licence text: Licenses\amnezia-box-LICENSE.txt
   Source: https://github.com/amnezia-vpn/amnezia-box
   CrimsonX fork: https://github.com/RichTiTAN/amnezia-box
 
 Aether (Cloudflare WARP client) and its bundled components
-  Component: aether (Data/aether/aether)
+  Component: aether.exe (Data\aether\aether.exe)
   Licence: GNU Affero General Public License v3.0
   Included components: psiphon-tunnel-core, lyrebird
-  Licence texts and third-party notices: Licenses/Aether
+  Licence texts and third-party notices: Licenses\Aether
   Source: https://github.com/CluvexStudio/Aether
 
 usque (Cloudflare WARP MASQUE client, headless engine)
-  Component: usque-headless (Data/usque/usque-headless)
+  Component: usque-headless.exe (Data\usque\usque-headless.exe)
   Licence: MIT
   Included components: BoringSSL and BoringTun (BSD-3-Clause), quiche (BSD-2-Clause)
-  Licence text: Licenses/usque-MIT.txt
+  Licence text: Licenses\usque-MIT.txt
   Source: https://github.com/GeorgeXie2333/usque-app
   CrimsonX fork: https://github.com/RichTiTAN/usque-headless
 
 crimsonipsec (IKEv2 engine)
-  Component: crimsonipsec (Data/ipsec/crimsonipsec)
+  Component: crimsonipsec.exe (Data\ipsec\crimsonipsec.exe)
   Licence: MIT, built from go-ipsec by n0madic
-  Licence text and notices: Licenses/crimsonipsec-THIRD-PARTY-NOTICES.txt
+  Licence text and notices: Licenses\crimsonipsec-THIRD-PARTY-NOTICES.txt
   Source: https://github.com/n0madic/go-ipsec
   CrimsonX fork: https://github.com/RichTiTAN/crimsonipsec
 
 Avalonia UI
   Licence: MIT
   Copyright (c) AvaloniaUI OÜ
-  Licence text: Licenses/Avalonia-MIT.txt
+  Licence text: Licenses\Avalonia-MIT.txt
   Source: https://github.com/AvaloniaUI/Avalonia
 
 Newtonsoft.Json
   Licence: MIT
   Copyright (c) 2007 James Newton-King
-  Licence text: Licenses/Newtonsoft.Json-MIT.txt
+  Licence text: Licenses\Newtonsoft.Json-MIT.txt
   Source: https://github.com/JamesNK/Newtonsoft.Json
 
 .NET runtime
   Licence: MIT
   Copyright (c) .NET Foundation and Contributors
-  Licence text: Licenses/dotnet-runtime-MIT.txt
+  Licence text: Licenses\dotnet-runtime-MIT.txt
   Source: https://github.com/dotnet/runtime
 
-Proton VPN mark (Assets/Proton/proton-vpn.webp)
+Proton VPN mark (Assets\Proton\proton-vpn.webp)
   Source: https://github.com/homarr-labs/dashboard-icons (webp/proton-vpn.webp)
   The Proton name and logo are trademarks of Proton AG. The mark is bundled only to
   label the locations that Proton provides, next to those rows in the location lists.

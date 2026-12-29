@@ -72,11 +72,6 @@
             <GradientStop Color="#FEB2B2" Offset="1"/>
         </LinearGradientBrush>
 
-        <LinearGradientBrush x:Key="ThemeCurrentHighlightBrush" StartPoint="0%,0%" EndPoint="100%,100%">
-            <GradientStop Color="#CC4A0811" Offset="0"/>
-            <GradientStop Color="#CCB82E42" Offset="0.5"/>
-            <GradientStop Color="#CCFF6B83" Offset="1"/>
-        </LinearGradientBrush>
     </Window.Resources>
 
     <Window.Styles>

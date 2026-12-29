@@ -17,7 +17,7 @@ namespace CrimsonX.Services
 {
     public static class ProcessService
     {
-        public static Process? StartProcessDirect(string filePath, string arguments = "", string workingDirectory = "", bool hidden = true)
+        public static Process? StartProcessDirect(string filePath, string arguments = "", string workingDirectory = "", bool hidden = true, Action<string>? onEngineError = null)
         {
             try
             {
@@ -47,6 +47,7 @@ namespace CrimsonX.Services
                              || e.Data.IndexOf("panic", StringComparison.OrdinalIgnoreCase) >= 0))
                         {
                             CrimsonX.Services.SimpleLogger.Log($"[{pName}] {e.Data}");
+                            try { onEngineError?.Invoke(e.Data); } catch { }
                         }
                     };
                     process.OutputDataReceived += (s, e) =>
@@ -56,6 +57,7 @@ namespace CrimsonX.Services
                              || e.Data.IndexOf("panic", StringComparison.OrdinalIgnoreCase) >= 0))
                         {
                             CrimsonX.Services.SimpleLogger.Log($"[{pName}] {e.Data}");
+                            try { onEngineError?.Invoke(e.Data); } catch { }
                         }
                     };
                 }
@@ -76,22 +78,22 @@ namespace CrimsonX.Services
             }
         }
 
-        public static Process? StartPrivileged(string filePath, string arguments, string workingDirectory = "", string capability = "cap_net_admin")
+        public static Process? StartPrivileged(string filePath, string arguments, string workingDirectory = "", string capability = "cap_net_admin", Action<string>? onEngineError = null)
         {
             try
             {
                 if (Environment.IsPrivilegedProcess || HasFileCapability(filePath, capability))
-                    return StartProcessDirect(filePath, arguments, workingDirectory);
+                    return StartProcessDirect(filePath, arguments, workingDirectory, onEngineError: onEngineError);
 
                 if (CanRunPkexec())
                 {
                     SimpleLogger.Log($"[Elevate] {Path.GetFileName(filePath)} needs {capability}; asking polkit.");
-                    return StartProcessDirect("pkexec", Quote(filePath) + " " + arguments, workingDirectory);
+                    return StartProcessDirect("pkexec", Quote(filePath) + " " + arguments, workingDirectory, onEngineError: onEngineError);
                 }
 
                 SimpleLogger.Log($"[Elevate] {Path.GetFileName(filePath)} needs {capability} and no way to ask for it was found. "
                                + $"Run once: sudo setcap {capability},cap_net_raw+ep \"{filePath}\"");
-                return StartProcessDirect(filePath, arguments, workingDirectory);
+                return StartProcessDirect(filePath, arguments, workingDirectory, onEngineError: onEngineError);
             }
             catch (Exception ex)
             {
@@ -194,6 +196,9 @@ namespace CrimsonX.Services
             || name.IndexOf("aether", StringComparison.OrdinalIgnoreCase) >= 0
             || name.IndexOf("crimsonipsec", StringComparison.OrdinalIgnoreCase) >= 0;
 
+        private static bool IsEngineLauncher(string name)
+            => name.Equals("pkexec", StringComparison.OrdinalIgnoreCase);
+
         public static void KillOrphanEngines()
         {
             int self = Environment.ProcessId;
@@ -223,9 +228,9 @@ namespace CrimsonX.Services
             try
             {
                 using var p = Process.GetProcessById(pid.Value);
-                if (IsEngineName(p.ProcessName) && !p.HasExited)
+                if ((IsEngineName(p.ProcessName) || IsEngineLauncher(p.ProcessName)) && !p.HasExited)
                 {
-                    p.Kill();
+                    KillEngine(p);
                     p.WaitForExit(1000);
                 }
             }
@@ -239,9 +244,9 @@ namespace CrimsonX.Services
             try
             {
                 using var p = Process.GetProcessById(pid.Value);
-                if (IsEngineName(p.ProcessName) && !p.HasExited)
+                if ((IsEngineName(p.ProcessName) || IsEngineLauncher(p.ProcessName)) && !p.HasExited)
                 {
-                    p.Kill();
+                    KillEngine(p);
                     using var cts = new CancellationTokenSource(1000);
                     try { await p.WaitForExitAsync(cts.Token).ConfigureAwait(false); }
                     catch (OperationCanceledException) { }
@@ -249,6 +254,12 @@ namespace CrimsonX.Services
             }
             catch (ArgumentException) { }
             catch (Exception ex) { CrimsonX.Services.SimpleLogger.Log(ex); }
+        }
+
+        private static void KillEngine(Process process)
+        {
+            try { process.Kill(true); }
+            catch (PlatformNotSupportedException) { process.Kill(); }
         }
 
         public static void KillAppProcesses(string[] names, string[] appPaths)
