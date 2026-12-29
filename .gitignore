@@ -42,7 +42,11 @@ Data/usque/*.dll
 # The test project stays local and is never published
 CrimsonX.Tests/
 
-# Local build entry
+# Legacy plaintext app rules - adopted into Data/cache at first run
+Data/Apps/
+
+# Local build entry and tools
 build.cmd
 build.ps1
 pack-linux.ps1
+tools/
